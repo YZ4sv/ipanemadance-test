@@ -26,6 +26,6 @@ Keep `APP_URL` in sync with `WEB_PORT`. After changing a published port, recreat
 
 Inside the Compose network PHP always uses `DB_HOST=postgres`, `DB_PORT=5432`, `REDIS_HOST=redis`, `CLICKHOUSE_HOST=clickhouse`.
 
-## Later on apx
+## Production on apx
 
-Use a free `WEB_PORT`, set `APP_URL` to the public domain, and put host nginx in front. Do not deploy until asked.
+Use `docker-compose.prod.yml` and `deploy/prod.sh`. Nginx in Docker binds `127.0.0.1:$WEB_PORT`. Host nginx proxies `ipanemadance.ixlin.net` to that port.

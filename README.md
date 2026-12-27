@@ -29,7 +29,7 @@ APP_URL=http://localhost:8099
 
 Приложение: http://localhost:8099 (или другой `WEB_PORT`). После смены порта пересоздайте nginx: `docker compose up -d nginx`.
 
-На apx позже: свободный `WEB_PORT`, `APP_URL` с доменом, контейнерный nginx лучше слушать только localhost и проксировать хостовым nginx.
+Прод на apx: `docker-compose.prod.yml`, контейнерный nginx слушает `127.0.0.1:$WEB_PORT`, хостовый nginx проксирует домен. Скрипт: `deploy/prod.sh`. Домен: `https://ipanemadance.ixlin.net`.
 
 Демо-вход (код всегда `0000`):
 

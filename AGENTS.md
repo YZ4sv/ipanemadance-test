@@ -57,3 +57,4 @@ docker compose exec app php artisan migrate --seed
 - Панели Filament: `.cursor/skills/filament-dual-panels/SKILL.md`
 - OTP, SMS, маскирование, ClickHouse: `.cursor/skills/booking-security-telemetry/SKILL.md`
 - Mini App и бот: `.cursor/skills/telegram-miniapp-bot/SKILL.md`
+- Docker и прод на apx: `.cursor/skills/docker-environment/SKILL.md`
