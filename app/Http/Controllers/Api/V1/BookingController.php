@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\MasterProfile;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Src\Booking\Application\CancelBookingAction;
 use Src\Booking\Application\ConfirmBookingAction;
 use Src\Booking\Application\CreateBookingAction;
 use Src\Booking\Domain\Exception\BookingException;
+use Src\Identity\Domain\Enum\UserRole;
 use Src\Identity\Domain\Exception\OtpException;
 
 class BookingController extends Controller
@@ -27,6 +29,7 @@ class BookingController extends Controller
         ]);
 
         $master = MasterProfile::query()->where('slug', $slug)->firstOrFail()->user;
+        $authenticated = $request->user('sanctum');
 
         try {
             $booking = $action->execute(
@@ -37,7 +40,7 @@ class BookingController extends Controller
                 $data['last_name'],
                 $data['phone'],
                 $data['code'] ?? null,
-                $request->user('sanctum'),
+                $authenticated,
             );
         } catch (OtpException $e) {
             return response()->json(['message' => $e->getMessage(), 'reason' => $e->reason], $e->status);
@@ -45,7 +48,17 @@ class BookingController extends Controller
             return response()->json(['message' => $e->getMessage()], $e->status);
         }
 
-        return response()->json(['booking' => $this->payload($booking)], 201);
+        $response = ['booking' => $this->payload($booking)];
+
+        if (
+            ! ($authenticated && $authenticated->role === UserRole::Client)
+            && $booking->client?->role === UserRole::Client
+        ) {
+            $response['token'] = $booking->client->createToken('spa')->plainTextToken;
+            $response['user'] = $this->userPayload($booking->client);
+        }
+
+        return response()->json($response, 201);
     }
 
     public function mine(Request $request): JsonResponse
@@ -108,6 +121,25 @@ class BookingController extends Controller
                 'name' => $booking->master?->fullName(),
                 'business_name' => $booking->master?->masterProfile?->business_name,
             ],
+        ];
+    }
+
+    private function userPayload(User $user): array
+    {
+        $user->loadMissing('masterProfile');
+
+        return [
+            'id' => $user->id,
+            'uuid' => $user->uuid,
+            'role' => $user->role instanceof UserRole ? $user->role->value : $user->role,
+            'first_name' => $user->first_name,
+            'last_name' => $user->last_name,
+            'phone' => $user->phone,
+            'telegram_id' => $user->telegram_id,
+            'master' => $user->masterProfile ? [
+                'slug' => $user->masterProfile->slug,
+                'business_name' => $user->masterProfile->business_name,
+            ] : null,
         ];
     }
 }

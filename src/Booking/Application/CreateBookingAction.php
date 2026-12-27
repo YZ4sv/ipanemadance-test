@@ -60,18 +60,21 @@ final class CreateBookingAction
         $start = new DateTimeImmutable($startsAt);
         $date = $start->setTimezone(new \DateTimeZone($master->masterProfile?->timezone ?: 'Europe/Moscow'))->format('Y-m-d');
 
-        $booking = DB::transaction(function () use ($master, $service, $client, $start, $date, $firstName, $lastName, $phone) {
+        $booking = DB::transaction(function () use ($master, $service, $client, $start, $date, $firstName, $lastName) {
             DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', [
                 'master_booking:'.$master->id.':'.$date,
             ]);
 
             $endsAt = $this->slots->assertSlotAvailable($master, $service, $start);
 
+            $utc = new \DateTimeZone('UTC');
+            $startUtc = $start->setTimezone($utc);
+
             $duplicate = Booking::query()
                 ->where('master_id', $master->id)
                 ->where('client_id', $client->id)
                 ->where('service_id', $service->id)
-                ->where('starts_at', $start)
+                ->where('starts_at', $startUtc)
                 ->whereIn('status', [BookingStatus::Pending->value, BookingStatus::Confirmed->value])
                 ->exists();
 
@@ -79,14 +82,12 @@ final class CreateBookingAction
                 throw new BookingException('Вы уже записаны на это время.');
             }
 
-            $utc = new \DateTimeZone('UTC');
-
             return Booking::query()->create([
                 'uuid' => (string) Str::uuid(),
                 'master_id' => $master->id,
                 'client_id' => $client->id,
                 'service_id' => $service->id,
-                'starts_at' => $start->setTimezone($utc),
+                'starts_at' => $startUtc,
                 'ends_at' => $endsAt->setTimezone($utc),
                 'status' => BookingStatus::Pending,
                 'client_first_name' => $firstName,

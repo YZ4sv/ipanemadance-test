@@ -716,6 +716,7 @@ const onPhoneInput = (event) => {
     const next = normalizePhoneInput(event.target.value);
     if (next !== form.phone) {
         codeSent.value = false;
+        startRetryTimer(0);
     }
     form.phone = next;
 };
@@ -866,10 +867,16 @@ const book = async () => {
             code: isAuthenticatedClient.value ? null : form.code.trim(),
         };
         const { data } = await axios.post(`/api/v1/masters/${props.slug}/bookings`, payload);
+        if (data.token && data.user) {
+            auth.setSession(data.token, data.user);
+        }
         success.value = data.booking;
         window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e) {
         error.value = e.response?.data?.message || 'Не удалось оформить запись. Проверьте код или выберите другое время.';
+        if (e.response?.status === 422 && selectedDate.value) {
+            await loadSlots();
+        }
     } finally {
         submitting.value = false;
     }
@@ -925,6 +932,21 @@ const statusLabel = (status) =>
     })[status] || status;
 
 watch(() => props.slug, loadMaster);
+
+watch(
+    () => auth.user,
+    (user) => {
+        if (user && user.role === 'client') {
+            if (!form.first_name && user.first_name) form.first_name = user.first_name;
+            if (!form.last_name && user.last_name) form.last_name = user.last_name;
+            if (user.phone) form.phone = user.phone;
+            startRetryTimer(0);
+        } else if (!user) {
+            codeSent.value = false;
+            startRetryTimer(0);
+        }
+    },
+);
 
 onMounted(loadMaster);
 onUnmounted(() => {

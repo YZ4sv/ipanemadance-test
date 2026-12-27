@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\Service;
 use App\Models\User;
 use DateTimeImmutable;
+use DateTimeZone;
 use Src\Booking\Domain\Enum\BookingStatus;
 use Src\Catalog\Domain\Enum\ServiceFormat;
 use Src\Schedule\Domain\Service\ScheduleResolver;
@@ -77,10 +78,12 @@ final class SlotAvailabilityService
 
     public function assertSlotAvailable(User $master, Service $service, DateTimeImmutable $startsAt): DateTimeImmutable
     {
-        $endsAt = $startsAt->modify('+'.$service->duration_minutes.' minutes');
-        $date = $startsAt->format('Y-m-d');
+        $tz = new DateTimeZone($master->masterProfile?->timezone ?: 'Europe/Moscow');
+        $localStart = $startsAt->setTimezone($tz);
+        $endsAt = $localStart->modify('+'.$service->duration_minutes.' minutes');
+        $date = $localStart->format('Y-m-d');
         $intervals = $this->scheduleResolver->workingIntervals($master, $date);
-        $range = new TimeRange($startsAt, $endsAt);
+        $range = new TimeRange($localStart, $endsAt);
 
         $inside = false;
         foreach ($intervals as $interval) {
@@ -95,7 +98,7 @@ final class SlotAvailabilityService
             throw new \Src\Booking\Domain\Exception\BookingException('Выбранное время недоступно.');
         }
 
-        $availability = $this->availability($service, $startsAt, $endsAt, $this->activeBookings($master, $date));
+        $availability = $this->availability($service, $localStart, $endsAt, $this->activeBookings($master, $date));
         if (! $availability['available']) {
             throw new \Src\Booking\Domain\Exception\BookingException('На это время нет свободных мест.');
         }
@@ -108,9 +111,15 @@ final class SlotAvailabilityService
      */
     private function activeBookings(User $master, string $date): array
     {
+        $tz = new DateTimeZone($master->masterProfile?->timezone ?: 'Europe/Moscow');
+        $utc = new DateTimeZone('UTC');
+        $dayStartUtc = (new DateTimeImmutable($date.' 00:00:00', $tz))->setTimezone($utc);
+        $dayEndUtc = $dayStartUtc->modify('+1 day');
+
         return Booking::query()
             ->where('master_id', $master->id)
-            ->whereDate('starts_at', $date)
+            ->where('starts_at', '<', $dayEndUtc)
+            ->where('ends_at', '>', $dayStartUtc)
             ->whereIn('status', [BookingStatus::Pending->value, BookingStatus::Confirmed->value])
             ->get()
             ->all();
