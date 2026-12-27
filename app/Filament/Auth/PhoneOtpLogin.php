@@ -46,8 +46,27 @@ class PhoneOtpLogin extends SimplePage
     {
         return $schema
             ->components([
-                TextInput::make('phone')->label('Телефон')->required()->tel(),
-                TextInput::make('code')->label('Код из SMS')->visible(fn () => $this->codeSent)->required(fn () => $this->codeSent),
+                TextInput::make('phone')
+                    ->label('Номер телефона')
+                    ->required()
+                    ->tel()
+                    ->placeholder('+79991111111')
+                    ->helperText('Формат: +7 и 10 цифр')
+                    ->regex('/^\+7\d{10}$/')
+                    ->validationMessages(['regex' => 'Введите телефон в формате +7XXXXXXXXXX'])
+                    ->extraInputAttributes([
+                        'maxlength' => 12,
+                        'inputmode' => 'tel',
+                        'pattern' => '\+7\d{10}',
+                        'oninput' => "this.value = this.value.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '').slice(0, 12)",
+                    ]),
+                TextInput::make('code')
+                    ->label('Код из SMS')
+                    ->placeholder('0000')
+                    ->helperText('В демо-режиме используйте код 0000')
+                    ->extraInputAttributes(['inputmode' => 'numeric', 'maxlength' => 6])
+                    ->visible(fn () => $this->codeSent)
+                    ->required(fn () => $this->codeSent),
             ])
             ->statePath('data');
     }
@@ -55,6 +74,12 @@ class PhoneOtpLogin extends SimplePage
     public function sendCode(SendOtpAction $action): void
     {
         $phone = (string) ($this->data['phone'] ?? '');
+        if (! preg_match('/^\+7\d{10}$/', $phone)) {
+            Notification::make()->title('Введите телефон в формате +7XXXXXXXXXX')->danger()->send();
+
+            return;
+        }
+
         try {
             $action->execute($phone, $this->purpose, (string) request()->ip(), request()->userAgent());
             $this->codeSent = true;
@@ -91,6 +116,19 @@ class PhoneOtpLogin extends SimplePage
 
     public function getTitle(): string
     {
-        return 'Вход по телефону';
+        return match (filament()->getId()) {
+            'master' => 'Вход в кабинет мастера',
+            'admin' => 'Вход для администратора',
+            default => 'Вход по телефону',
+        };
+    }
+
+    public function getSubheading(): ?string
+    {
+        return match (filament()->getId()) {
+            'master' => 'Управляйте услугами, графиком и записями клиентов',
+            'admin' => 'Системное управление мастерами, записями и логами',
+            default => 'Введите номер телефона для получения SMS-кода',
+        };
     }
 }

@@ -13,6 +13,7 @@ Route::prefix('v1')->group(function () {
     Route::post('/auth/master/register', [AuthController::class, 'registerMaster']);
     Route::post('/auth/telegram', [AuthController::class, 'telegram']);
 
+    Route::get('/masters', [MasterPublicController::class, 'index']);
     Route::get('/masters/{slug}', [MasterPublicController::class, 'show']);
     Route::get('/masters/{slug}/calendar', [MasterPublicController::class, 'calendar']);
     Route::get('/masters/{slug}/slots', [MasterPublicController::class, 'slots']);

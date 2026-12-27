@@ -12,6 +12,32 @@ use Src\Identity\Domain\Enum\UserRole;
 
 class MasterPublicController extends Controller
 {
+    public function index(): JsonResponse
+    {
+        $profiles = MasterProfile::query()
+            ->whereHas('user', fn ($q) => $q->where('role', UserRole::Master))
+            ->with([
+                'user.workSchedule',
+                'user.services' => fn ($q) => $q->where('is_active', true)->orderBy('id'),
+            ])
+            ->orderBy('id')
+            ->get();
+
+        return response()->json([
+            'masters' => $profiles->map(fn (MasterProfile $profile) => [
+                'slug' => $profile->slug,
+                'business_name' => $profile->business_name,
+                'first_name' => $profile->user->first_name,
+                'last_name' => $profile->user->last_name,
+                'timezone' => $profile->timezone,
+                'schedule_mode' => $profile->user->workSchedule?->mode?->value ?? 'weekly',
+                'services' => $profile->user->services
+                    ->map(fn (Service $service) => $this->servicePayload($service))
+                    ->values(),
+            ])->values(),
+        ]);
+    }
+
     public function show(string $slug): JsonResponse
     {
         $profile = $this->profile($slug);

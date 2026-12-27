@@ -63,6 +63,21 @@ class BookingFlowTest extends TestCase
         $this->assertTrue(collect($slotsAfter)->contains(fn ($slot) => $slot['starts_at'] === $startsAt));
     }
 
+    public function test_public_masters_catalog_returns_active_masters_with_services(): void
+    {
+        $response = $this->getJson('/api/v1/masters')
+            ->assertOk()
+            ->assertJsonStructure([
+                'masters' => [
+                    '*' => ['slug', 'business_name', 'first_name', 'last_name', 'schedule_mode', 'services'],
+                ],
+            ]);
+
+        $slugs = collect($response->json('masters'))->pluck('slug')->all();
+        $this->assertContains('anna', $slugs);
+        $this->assertContains('igor', $slugs);
+    }
+
     public function test_http_logs_mask_phone_and_code(): void
     {
         $this->postJson('/api/v1/auth/otp/send', [

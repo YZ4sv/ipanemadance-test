@@ -34,18 +34,47 @@ class Register extends SimplePage
     public function form(Schema $schema): Schema
     {
         return $schema->components([
-            TextInput::make('first_name')->label('Имя')->required(),
-            TextInput::make('last_name')->label('Фамилия')->required(),
-            TextInput::make('phone')->label('Телефон')->required(),
-            TextInput::make('business_name')->label('Название бизнеса'),
-            TextInput::make('code')->label('Код из SMS')->visible(fn () => $this->codeSent),
+            TextInput::make('first_name')->label('Имя')->placeholder('Анна')->required(),
+            TextInput::make('last_name')->label('Фамилия')->placeholder('Иванова')->required(),
+            TextInput::make('business_name')
+                ->label('Название студии или бизнеса')
+                ->placeholder('Например, Студия Анны')
+                ->helperText('Будет показано клиентам на странице записи'),
+            TextInput::make('phone')
+                ->label('Номер телефона')
+                ->required()
+                ->tel()
+                ->placeholder('+79991234567')
+                ->helperText('Формат: +7 и 10 цифр')
+                ->regex('/^\+7\d{10}$/')
+                ->validationMessages(['regex' => 'Введите телефон в формате +7XXXXXXXXXX'])
+                ->extraInputAttributes([
+                    'maxlength' => 12,
+                    'inputmode' => 'tel',
+                    'pattern' => '\+7\d{10}',
+                    'oninput' => "this.value = this.value.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '').slice(0, 12)",
+                ]),
+            TextInput::make('code')
+                ->label('Код из SMS')
+                ->placeholder('0000')
+                ->helperText('В демо-режиме используйте код 0000')
+                ->extraInputAttributes(['inputmode' => 'numeric', 'maxlength' => 6])
+                ->visible(fn () => $this->codeSent)
+                ->required(fn () => $this->codeSent),
         ])->statePath('data');
     }
 
     public function sendCode(SendOtpAction $action): void
     {
+        $phone = (string) ($this->data['phone'] ?? '');
+        if (! preg_match('/^\+7\d{10}$/', $phone)) {
+            Notification::make()->title('Введите телефон в формате +7XXXXXXXXXX')->danger()->send();
+
+            return;
+        }
+
         try {
-            $action->execute((string) ($this->data['phone'] ?? ''), 'master_register', (string) request()->ip(), request()->userAgent());
+            $action->execute($phone, 'master_register', (string) request()->ip(), request()->userAgent());
             $this->codeSent = true;
             Notification::make()->title('Код отправлен. Для теста используйте 0000.')->success()->send();
         } catch (SmsRateLimitException $e) {
@@ -79,5 +108,10 @@ class Register extends SimplePage
     public function getTitle(): string
     {
         return 'Регистрация мастера';
+    }
+
+    public function getSubheading(): ?string
+    {
+        return 'Создайте кабинет и получите персональную ссылку для онлайн-записи';
     }
 }
