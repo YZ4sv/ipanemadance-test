@@ -146,6 +146,8 @@ onMounted(async () => {
     const start = await auth.bootstrapTelegram();
     if (start) {
         router.replace(`/b/${start}`);
+        return;
     }
+    await auth.verifySession();
 });
 </script>

@@ -19,7 +19,7 @@ const router = createRouter({
     ],
 });
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
     if (to.meta.title) {
         document.title = to.meta.title;
     }
@@ -31,6 +31,13 @@ router.beforeEach((to) => {
     const auth = useAuthStore();
     if (!auth.token) {
         return '/login';
+    }
+
+    if (!auth.verified) {
+        const ok = await auth.verifySession();
+        if (!ok) {
+            return '/login';
+        }
     }
 
     return true;

@@ -290,4 +290,42 @@ class BookingFlowTest extends TestCase
             'phone' => '+79994440033',
         ])->assertCreated();
     }
+
+    public function test_stale_bearer_token_without_otp_returns_401_and_allows_booking_with_otp(): void
+    {
+        $service = Service::query()->where('name', 'Консультация')->firstOrFail();
+        $date = now('Europe/Moscow')->next('Monday')->format('Y-m-d');
+        $startsAt = $date.'T10:00:00+03:00';
+
+        // Invalid/revoked token without OTP code returns 401 session_expired
+        $this->withToken('999999|stale-invalid-token')
+            ->postJson('/api/v1/masters/anna/bookings', [
+                'service_id' => $service->id,
+                'starts_at' => $startsAt,
+                'first_name' => 'Клиент',
+                'last_name' => 'Тестовый',
+                'phone' => '+79994440044',
+                'code' => null,
+            ])
+            ->assertUnauthorized()
+            ->assertJsonPath('reason', 'session_expired');
+
+        // Providing a valid OTP code still succeeds even if a stale token header was sent
+        $this->postJson('/api/v1/auth/otp/send', [
+            'phone' => '+79994440044',
+            'purpose' => 'booking',
+        ])->assertOk();
+
+        $this->withToken('999999|stale-invalid-token')
+            ->postJson('/api/v1/masters/anna/bookings', [
+                'service_id' => $service->id,
+                'starts_at' => $startsAt,
+                'first_name' => 'Клиент',
+                'last_name' => 'Тестовый',
+                'phone' => '+79994440044',
+                'code' => '0000',
+            ])
+            ->assertCreated()
+            ->assertJsonStructure(['booking', 'token', 'user']);
+    }
 }

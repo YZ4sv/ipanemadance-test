@@ -935,13 +935,18 @@ watch(() => props.slug, loadMaster);
 
 watch(
     () => auth.user,
-    (user) => {
+    (user, prevUser) => {
         if (user && user.role === 'client') {
             if (!form.first_name && user.first_name) form.first_name = user.first_name;
             if (!form.last_name && user.last_name) form.last_name = user.last_name;
             if (user.phone) form.phone = user.phone;
             startRetryTimer(0);
         } else if (!user) {
+            if (!selectedSlot.value && prevUser) {
+                if (form.first_name === (prevUser.first_name || '')) form.first_name = '';
+                if (form.last_name === (prevUser.last_name || '')) form.last_name = '';
+                if (form.phone === (prevUser.phone || '')) form.phone = '';
+            }
             codeSent.value = false;
             startRetryTimer(0);
         }

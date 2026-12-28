@@ -31,6 +31,13 @@ class BookingController extends Controller
         $master = MasterProfile::query()->where('slug', $slug)->firstOrFail()->user;
         $authenticated = $request->user('sanctum');
 
+        if ($request->bearerToken() && ! $authenticated && blank($data['code'] ?? null)) {
+            return response()->json([
+                'message' => 'Сессия истекла. Подтвердите запись по SMS-коду.',
+                'reason' => 'session_expired',
+            ], 401);
+        }
+
         try {
             $booking = $action->execute(
                 $master,
